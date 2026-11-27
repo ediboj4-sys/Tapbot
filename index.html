@@ -469,6 +469,29 @@ let dailyProgress = Math.min(
 let dailyReady = localStorage.getItem('dailyReady') === 'true';
 let channelJoined = localStorage.getItem('channelJoined') === 'true';
 
+let completedTaskCount = Math.max(
+  0,
+  Math.floor(readStoredNumber('completedTaskCount', 0))
+);
+
+let claimedTaskMilestones = {};
+
+try {
+  const storedTaskMilestones = JSON.parse(
+    localStorage.getItem('claimedTaskMilestones') || '{}'
+  );
+
+  if (
+    storedTaskMilestones &&
+    typeof storedTaskMilestones === 'object' &&
+    !Array.isArray(storedTaskMilestones)
+  ) {
+    claimedTaskMilestones = storedTaskMilestones;
+  }
+} catch (e) {
+  claimedTaskMilestones = {};
+}
+
 if (dailyProgress === 4) {
   dailyReady = true;
 }
@@ -564,6 +587,55 @@ function recordSuccessfulAd() {
     );
 
     xp = readStoredNumber('xp', xp);
+    xp += milestone.xp;
+
+    showAdNotification(
+      milestone.message + ' Reward code: ' + milestone.code
+    );
+  }
+
+  updateUI();
+}
+
+function recordCompletedTask() {
+  completedTaskCount++;
+
+  localStorage.setItem(
+    'completedTaskCount',
+    String(completedTaskCount)
+  );
+
+  const taskMilestones = {
+    4: {
+      xp: 100,
+      code: '4532',
+      message:
+        "You're successful! You received an extra 100 XP for completing 4 simple tasks today."
+    },
+    10: {
+      xp: 200,
+      code: '6765',
+      message:
+        "You're successful! You earned an extra 200 XP for completing 10 tasks."
+    },
+    20: {
+      xp: 500,
+      code: '3213',
+      message:
+        "You've earned an extra 500 XP for completing 20 tasks."
+    }
+  };
+
+  const milestone = taskMilestones[completedTaskCount];
+
+  if (milestone && !claimedTaskMilestones[completedTaskCount]) {
+    claimedTaskMilestones[completedTaskCount] = true;
+
+    localStorage.setItem(
+      'claimedTaskMilestones',
+      JSON.stringify(claimedTaskMilestones)
+    );
+
     xp += milestone.xp;
 
     showAdNotification(
@@ -848,6 +920,7 @@ document.getElementById('dailyBtn').onclick = () => {
     }
 
     dailyProgress++;
+    recordCompletedTask();
     task.remove();
 
     if (dailyProgress === 4) {
