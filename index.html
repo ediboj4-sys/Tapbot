@@ -250,6 +250,11 @@
     font-weight:800;
   }
 
+  .action-btn:disabled{
+    cursor:not-allowed;
+    opacity:.55;
+  }
+
   .ad-notification{
     position:fixed;
     left:50%;
@@ -373,7 +378,11 @@
         </div>
 
         <button id="dailyBtn" class="action-btn" style="width:100%;margin-top:10px">
-          Start Optional Daily Bonus
+          Start 4-Task Daily Bonus
+        </button>
+
+        <button id="claimDailyBtn" class="action-btn" style="width:100%;margin-top:10px" disabled>
+          Complete 4 tasks to unlock reward
         </button>
 
         <div id="dailyProgressBar" style="margin-top:10px;height:10px;background:rgba(255,255,255,.03);border-radius:8px;overflow:hidden">
@@ -411,7 +420,7 @@
     </div>
   </div>
 
-  <div id="joinPopup" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9999;background:rgba(0,0,0,.7)">
+  <div id="joinPopup" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9999;background:rgba:0,0,0,.7)">
     <div style="background:#071827;padding:16px;border-radius:10px;width:92%;max-width:420px;text-align:center">
       <h3>Join Our Channel</h3>
       <div style="color:var(--muted);margin-bottom:12px">
@@ -445,6 +454,9 @@ let xp = Number(localStorage.getItem('xp') || '54750');
 let taps = Number(localStorage.getItem('taps') || '0');
 let lastDaily = Number(localStorage.getItem('daily') || '0');
 let dailyProgress = Number(localStorage.getItem('dailyProgress') || '0');
+let dailyReady = localStorage.getItem('dailyReady') === 'true';
+
+if (dailyProgress > 4) dailyProgress = 4;
 
 const DAILY_BLOCKS = [
   "task-36692",
@@ -482,6 +494,7 @@ const mascotBtn = document.getElementById('mascotBtn');
 const bigCircle = document.getElementById('bigCircle');
 const dailyBarInner = document.querySelector('#dailyProgressBar > div');
 const boosterStatusEl = document.getElementById('boosterStatus');
+const claimDailyBtn = document.getElementById('claimDailyBtn');
 
 function showAdNotification(message) {
   const notification = document.getElementById('adNotification');
@@ -560,6 +573,7 @@ function updateUI() {
   localStorage.setItem('xp', xp);
   localStorage.setItem('taps', taps);
   localStorage.setItem('dailyProgress', dailyProgress);
+  localStorage.setItem('dailyReady', dailyReady ? 'true' : 'false');
   localStorage.setItem('tapMultiplier', tapMultiplier);
   localStorage.setItem('boosterWatched', boosterWatched);
 
@@ -573,6 +587,18 @@ function updateUI() {
 
   dailyBarInner.style.width =
     dailyPercentage + '%';
+
+  if (dailyReady) {
+    claimDailyBtn.disabled = false;
+    claimDailyBtn.textContent = 'Claim Daily Bonus (+1500 XP)';
+  } else {
+    const remaining = 4 - dailyProgress;
+    claimDailyBtn.disabled = true;
+    claimDailyBtn.textContent =
+      remaining === 4
+        ? 'Complete 4 tasks to unlock reward'
+        : `Complete ${remaining} task${remaining === 1 ? '' : 's'} to unlock reward`;
+  }
 }
 
 updateUI();
@@ -755,19 +781,30 @@ document.getElementById('boosterBtn').addEventListener(
 document.getElementById('dailyBtn').onclick = async () => {
   const now = Date.now();
 
-  if (now - lastDaily < 86400000 && dailyProgress === 4) {
-    return alert('Come back tomorrow');
+  if (dailyReady) {
+    return alert('All 4 tasks are complete. Claim your reward!');
   }
 
   if (dailyProgress >= 4) {
-    return alert('Optional daily bonus already completed today');
+    dailyReady = true;
+    localStorage.setItem('dailyReady', 'true');
+    updateUI();
+    return;
+  }
+
+  if (now - lastDaily < 86400000) {
+    if (dailyProgress === 0) {
+      return alert('Come back tomorrow');
+    }
   }
 
   if (typeof Adsgram === 'undefined') {
     return alert('Ads not ready');
   }
 
-  const blockId = DAILY_BLOCKS[dailyProgress];
+  const blockId = DAILY_BLOCKS[
+    Math.floor(Math.random() * DAILY_BLOCKS.length)
+  ];
 
   const task = document.createElement('adsgram-task');
 
@@ -780,33 +817,47 @@ document.getElementById('dailyBtn').onclick = async () => {
 
   task.addEventListener('reward', () => {
     dailyProgress++;
-    recordSuccessfulAd();
+
     task.remove();
 
     if (dailyProgress === 4) {
-      xp += 1500;
-      lastDaily = now;
-      dailyProgress = 0;
-
-      localStorage.setItem('daily', now);
-
-      alert(
-        '🎉 Optional daily bonus completed! +1500 XP'
-      );
+      dailyReady = true;
+      localStorage.setItem('dailyReady', 'true');
+      alert('All 4 tasks completed! Claim your +1500 XP reward.');
     } else {
       alert(
-        'Optional bonus step ' +
+        'Task ' +
         dailyProgress +
-        ' completed!'
+        ' of 4 completed.'
       );
     }
 
+    localStorage.setItem('dailyProgress', String(dailyProgress));
     updateUI();
-  });
+  }, { once: true });
 
   if (typeof task.load === 'function') {
     task.load();
   }
+};
+
+claimDailyBtn.onclick = () => {
+  if (!dailyReady || dailyProgress < 4) {
+    return alert('Complete all 4 tasks first.');
+  }
+
+  xp += 1500;
+  dailyProgress = 0;
+  dailyReady = false;
+  lastDaily = Date.now();
+
+  localStorage.setItem('daily', String(lastDaily));
+  localStorage.setItem('dailyProgress', '0');
+  localStorage.setItem('dailyReady', 'false');
+  localStorage.setItem('xp', xp);
+
+  updateUI();
+  alert('🎉 Daily bonus claimed! +1500 XP');
 };
 
 document.getElementById('joinBtn').onclick = () => {
