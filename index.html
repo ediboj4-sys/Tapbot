@@ -291,13 +291,14 @@
   }
 
   .ad-notification{
-    position:fixed;
-    left:50%;
-    bottom:24px;
-    transform:translateX(-50%);
-    z-index:10000;
+    position:relative;
+    left:auto;
+    bottom:auto;
+    transform:none;
+    z-index:1;
     width:calc(100% - 32px);
     max-width:420px;
+    margin:12px auto 0;
     padding:16px;
     border-radius:12px;
     background:#102a38;
@@ -570,6 +571,11 @@ const bigCircle = document.getElementById('bigCircle');
 const dailyBarInner = document.querySelector('#dailyProgressBar > div');
 const boosterStatusEl = document.getElementById('boosterStatus');
 const claimDailyBtn = document.getElementById('claimDailyBtn');
+const adNotification = document.getElementById('adNotification');
+
+document
+  .querySelector('.actions')
+  .insertAdjacentElement('afterend', adNotification);
 
 function showAdNotification(message) {
   const notification = document.getElementById('adNotification');
@@ -646,23 +652,20 @@ function recordCompletedTask() {
   );
 
   const taskMilestones = {
-    4: {
+    5: {
       xp: 100,
-      code: '4532',
-      message:
-        "You're successful! You received an extra 100 XP for completing 4 simple tasks today."
+      code: '3453',
+      message: "You're successful! You received 100 XP."
     },
     10: {
       xp: 200,
       code: '6765',
-      message:
-        "You're successful! You earned an extra 200 XP for completing 10 tasks."
+      message: "You're successful! You received 200 XP."
     },
     20: {
       xp: 500,
       code: '3213',
-      message:
-        "You've earned an extra 500 XP for completing 20 tasks."
+      message: "You're successful! You received 500 XP."
     }
   };
 
@@ -1080,7 +1083,8 @@ document.getElementById('walletBtn').addEventListener(
 
 mascotBtn.addEventListener('keydown', event => {
   if (event.key === 'Enter' || event.key === ' ') {
-    event.preventEvent();
+    event.preventDefault();
+    doTap(1, bigCircle);
   }
 });
 </script>
