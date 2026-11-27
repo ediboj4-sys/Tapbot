@@ -420,7 +420,7 @@
     </div>
   </div>
 
-  <div id="joinPopup" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9999;background:rgba:0,0,0,.7)">
+  <div id="joinPopup" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9999;background:rgba(0,0,0,.7)">
     <div style="background:#071827;padding:16px;border-radius:10px;width:92%;max-width:420px;text-align:center">
       <h3>Join Our Channel</h3>
       <div style="color:var(--muted);margin-bottom:12px">
@@ -450,13 +450,26 @@ try {
   tg?.expand?.();
 } catch (e) {}
 
-let xp = Number(localStorage.getItem('xp') || '54750');
-let taps = Number(localStorage.getItem('taps') || '0');
-let lastDaily = Number(localStorage.getItem('daily') || '0');
-let dailyProgress = Number(localStorage.getItem('dailyProgress') || '0');
+function readStoredNumber(key, fallback) {
+  const raw = localStorage.getItem(key);
+  if (raw === null || raw.trim() === '') return fallback;
+
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+let xp = readStoredNumber('xp', 54750);
+let taps = readStoredNumber('taps', 0);
+let lastDaily = readStoredNumber('daily', 0);
+let dailyProgress = Math.min(
+  4,
+  Math.max(0, Math.floor(readStoredNumber('dailyProgress', 0)))
+);
 let dailyReady = localStorage.getItem('dailyReady') === 'true';
 
-if (dailyProgress > 4) dailyProgress = 4;
+if (dailyProgress === 4) {
+  dailyReady = true;
+}
 
 const DAILY_BLOCKS = [
   "task-36692",
@@ -469,10 +482,10 @@ const BOOST_AD_BLOCKS = ['36691','36708','36691'];
 
 let rewardAd;
 let taskAd;
-let tapMultiplier = Number(localStorage.getItem('tapMultiplier') || '1');
-let boosterWatched = Number(localStorage.getItem('boosterWatched') || '0');
+let tapMultiplier = readStoredNumber('tapMultiplier', 1);
+let boosterWatched = readStoredNumber('boosterWatched', 0);
 
-let adWatchCount = Number(localStorage.getItem('adWatchCount') || '0');
+let adWatchCount = readStoredNumber('adWatchCount', 0);
 let claimedAdMilestones = {};
 
 try {
@@ -486,6 +499,7 @@ try {
 let adNotificationTimer;
 
 function formatThousands(value) {
+  if (!Number.isFinite(value)) value = 54750;
   return (value / 1000).toFixed(2).replace(/\.00$/, '');
 }
 
@@ -511,6 +525,8 @@ function showAdNotification(message) {
 
 function recordSuccessfulAd() {
   adWatchCount++;
+
+  if (!Number.isFinite(adWatchCount)) adWatchCount = 1;
   localStorage.setItem('adWatchCount', String(adWatchCount));
 
   const milestones = {
@@ -545,6 +561,7 @@ function recordSuccessfulAd() {
       JSON.stringify(claimedAdMilestones)
     );
 
+    xp = readStoredNumber('xp', xp);
     xp += milestone.xp;
 
     showAdNotification(
@@ -556,6 +573,10 @@ function recordSuccessfulAd() {
 }
 
 function updateUI() {
+  if (!Number.isFinite(xp)) {
+    xp = 54750;
+  }
+
   pointsEl.innerText = formatThousands(xp);
 
   const energyPerDay = Math.max(100, Math.floor(xp / 20));
@@ -570,12 +591,12 @@ function updateUI() {
   document.getElementById('energyFill').style.width =
     percentage + '%';
 
-  localStorage.setItem('xp', xp);
-  localStorage.setItem('taps', taps);
-  localStorage.setItem('dailyProgress', dailyProgress);
+  localStorage.setItem('xp', String(xp));
+  localStorage.setItem('taps', String(taps));
+  localStorage.setItem('dailyProgress', String(dailyProgress));
   localStorage.setItem('dailyReady', dailyReady ? 'true' : 'false');
-  localStorage.setItem('tapMultiplier', tapMultiplier);
-  localStorage.setItem('boosterWatched', boosterWatched);
+  localStorage.setItem('tapMultiplier', String(tapMultiplier));
+  localStorage.setItem('boosterWatched', String(boosterWatched));
 
   boosterStatusEl.innerText =
     boosterWatched + ' / 40';
@@ -588,7 +609,7 @@ function updateUI() {
   dailyBarInner.style.width =
     dailyPercentage + '%';
 
-  if (dailyReady) {
+  if (dailyReady && dailyProgress === 4) {
     claimDailyBtn.disabled = false;
     claimDailyBtn.textContent = 'Claim Daily Bonus (+1500 XP)';
   } else {
@@ -778,28 +799,25 @@ document.getElementById('boosterBtn').addEventListener(
   showRandomBoosterAd
 );
 
-document.getElementById('dailyBtn').onclick = async () => {
-  const now = Date.now();
-
+document.getElementById('dailyBtn').onclick = () => {
   if (dailyReady) {
     return alert('All 4 tasks are complete. Claim your reward!');
   }
 
   if (dailyProgress >= 4) {
     dailyReady = true;
-    localStorage.setItem('dailyReady', 'true');
     updateUI();
     return;
   }
 
-  if (now - lastDaily < 86400000) {
-    if (dailyProgress === 0) {
-      return alert('Come back tomorrow');
-    }
-  }
-
   if (typeof Adsgram === 'undefined') {
     return alert('Ads not ready');
+  }
+
+  const now = Date.now();
+
+  if (now - lastDaily < 86400000 && dailyProgress === 0) {
+    return alert('Come back tomorrow');
   }
 
   const blockId = DAILY_BLOCKS[
@@ -807,7 +825,6 @@ document.getElementById('dailyBtn').onclick = async () => {
   ];
 
   const task = document.createElement('adsgram-task');
-
   task.setAttribute('data-block-id', blockId);
 
   document
@@ -816,13 +833,17 @@ document.getElementById('dailyBtn').onclick = async () => {
     .appendChild(task);
 
   task.addEventListener('reward', () => {
+    if (dailyProgress >= 4) {
+      task.remove();
+      return;
+    }
+
     dailyProgress++;
 
     task.remove();
 
     if (dailyProgress === 4) {
       dailyReady = true;
-      localStorage.setItem('dailyReady', 'true');
       alert('All 4 tasks completed! Claim your +1500 XP reward.');
     } else {
       alert(
@@ -842,8 +863,12 @@ document.getElementById('dailyBtn').onclick = async () => {
 };
 
 claimDailyBtn.onclick = () => {
-  if (!dailyReady || dailyProgress < 4) {
+  if (!dailyReady || dailyProgress !== 4) {
     return alert('Complete all 4 tasks first.');
+  }
+
+  if (!Number.isFinite(xp)) {
+    xp = 54750;
   }
 
   xp += 1500;
@@ -854,7 +879,7 @@ claimDailyBtn.onclick = () => {
   localStorage.setItem('daily', String(lastDaily));
   localStorage.setItem('dailyProgress', '0');
   localStorage.setItem('dailyReady', 'false');
-  localStorage.setItem('xp', xp);
+  localStorage.setItem('xp', String(xp));
 
   updateUI();
   alert('🎉 Daily bonus claimed! +1500 XP');
