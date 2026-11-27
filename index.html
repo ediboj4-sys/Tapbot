@@ -75,6 +75,7 @@
   .booster-status{font-size:12px;color:var(--muted);margin-left:8px}
 
   .balance-area{text-align:center;margin-top:10px}
+
   .balance-top{
     display:flex;
     align-items:center;
@@ -466,6 +467,7 @@ let dailyProgress = Math.min(
   Math.max(0, Math.floor(readStoredNumber('dailyProgress', 0)))
 );
 let dailyReady = localStorage.getItem('dailyReady') === 'true';
+let channelJoined = localStorage.getItem('channelJoined') === 'true';
 
 if (dailyProgress === 4) {
   dailyReady = true;
@@ -634,13 +636,21 @@ window.onload = function () {
       blockId: '36708'
     });
 
-    const joinAd = Adsgram.init({
-      blockId: '36708'
-    });
+    if (!channelJoined) {
+      const joinAd = Adsgram.init({
+        blockId: '36708'
+      });
 
-    joinAd.show().finally(() => {
-      document.getElementById('joinPopup').style.display = 'flex';
-    });
+      joinAd.show()
+        .catch(error => {
+          console.warn('Automatic ad failed:', error);
+        })
+        .finally(() => {
+          if (!channelJoined) {
+            document.getElementById('joinPopup').style.display = 'flex';
+          }
+        });
+    }
   }
 };
 
@@ -769,7 +779,6 @@ async function showRandomBoosterAd() {
 
     if (result?.done) {
       boosterWatched++;
-
       recordSuccessfulAd();
 
       if (boosterWatched >= 40) {
@@ -839,7 +848,6 @@ document.getElementById('dailyBtn').onclick = () => {
     }
 
     dailyProgress++;
-
     task.remove();
 
     if (dailyProgress === 4) {
@@ -886,13 +894,15 @@ claimDailyBtn.onclick = () => {
 };
 
 document.getElementById('joinBtn').onclick = () => {
+  channelJoined = true;
+  localStorage.setItem('channelJoined', 'true');
+
   xp += 5;
   updateUI();
 
-  document.getElementById('joinPopup').style.display =
-    'none';
+  document.getElementById('joinPopup').style.display = 'none';
 
-  window.open('https://t.me/airdropesr');
+  window.open('https://t.me/airdropesr', '_blank');
 };
 
 document.getElementById('openRef').addEventListener(
@@ -924,9 +934,7 @@ document.getElementById('withdrawBtn').addEventListener(
     }
 
     xp -= amount;
-
     updateUI();
-
     alert('Withdraw Sent');
   }
 );
