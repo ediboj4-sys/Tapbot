@@ -23,6 +23,7 @@
 
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%}
+
   body{
     min-height:100%;
     background:var(--bg);
@@ -72,7 +73,11 @@
     border:none;
   }
 
-  .booster-status{font-size:12px;color:var(--muted);margin-left:8px}
+  .booster-status{
+    font-size:12px;
+    color:var(--muted);
+    margin-left:8px;
+  }
 
   .balance-area{text-align:center;margin-top:10px}
 
@@ -93,8 +98,17 @@
     justify-content:center;
   }
 
-  .points-large{font-size:36px;font-weight:800;margin-left:6px}
-  .points-suffix{color:#cbd6de;margin-left:8px;font-weight:700}
+  .points-large{
+    font-size:36px;
+    font-weight:800;
+    margin-left:6px;
+  }
+
+  .points-suffix{
+    color:#cbd6de;
+    margin-left:8px;
+    font-weight:700;
+  }
 
   .income-bar{
     background:#1a2a33;
@@ -110,8 +124,15 @@
     gap:18px;
   }
 
-  .income-bar .label{font-weight:800;color:#fff}
-  .income-bar .value{color:#ffd24d;font-weight:900}
+  .income-bar .label{
+    font-weight:800;
+    color:#fff;
+  }
+
+  .income-bar .value{
+    color:#ffd24d;
+    font-weight:900;
+  }
 
   .avatar-wrap{
     display:flex;
@@ -150,7 +171,11 @@
     justify-content:center;
   }
 
-  .mascot img{width:100%;height:100%;object-fit:contain}
+  .mascot img{
+    width:100%;
+    height:100%;
+    object-fit:contain;
+  }
 
   .orbit{
     position:absolute;
@@ -158,8 +183,17 @@
     pointer-events:none;
   }
 
-  .orbit.o1{width:380px;height:380px;border:1px solid rgba(0,140,255,.06)}
-  .orbit.o2{width:460px;height:460px;border:1px solid rgba(0,140,255,.03)}
+  .orbit.o1{
+    width:380px;
+    height:380px;
+    border:1px solid rgba(0,140,255,.06);
+  }
+
+  .orbit.o2{
+    width:460px;
+    height:460px;
+    border:1px solid rgba(0,140,255,.03);
+  }
 
   .energy-wrap{
     margin-top:18px;
@@ -462,10 +496,12 @@ function readStoredNumber(key, fallback) {
 let xp = readStoredNumber('xp', 54750);
 let taps = readStoredNumber('taps', 0);
 let lastDaily = readStoredNumber('daily', 0);
+
 let dailyProgress = Math.min(
   4,
   Math.max(0, Math.floor(readStoredNumber('dailyProgress', 0)))
 );
+
 let dailyReady = localStorage.getItem('dailyReady') === 'true';
 let channelJoined = localStorage.getItem('channelJoined') === 'true';
 
@@ -551,7 +587,10 @@ function showAdNotification(message) {
 function recordSuccessfulAd() {
   adWatchCount++;
 
-  if (!Number.isFinite(adWatchCount)) adWatchCount = 1;
+  if (!Number.isFinite(adWatchCount)) {
+    adWatchCount = 1;
+  }
+
   localStorage.setItem('adWatchCount', String(adWatchCount));
 
   const milestones = {
@@ -581,6 +620,7 @@ function recordSuccessfulAd() {
 
   if (milestone && !claimedAdMilestones[adWatchCount]) {
     claimedAdMilestones[adWatchCount] = true;
+
     localStorage.setItem(
       'claimedAdMilestones',
       JSON.stringify(claimedAdMilestones)
@@ -654,7 +694,6 @@ function updateUI() {
   pointsEl.innerText = formatThousands(xp);
 
   const energyPerDay = Math.max(100, Math.floor(xp / 20));
-
   document.getElementById('energyVal').innerText = energyPerDay;
 
   const percentage = Math.min(
@@ -688,6 +727,7 @@ function updateUI() {
     claimDailyBtn.textContent = 'Claim Daily Bonus (+1500 XP)';
   } else {
     const remaining = 4 - dailyProgress;
+
     claimDailyBtn.disabled = true;
     claimDailyBtn.textContent =
       remaining === 4
@@ -698,8 +738,15 @@ function updateUI() {
 
 updateUI();
 
-window.onload = function () {
-  if (typeof Adsgram !== 'undefined') {
+window.addEventListener('load', async function () {
+  const joinPopup = document.getElementById('joinPopup');
+
+  try {
+    if (typeof Adsgram === 'undefined') {
+      console.warn('Adsgram is not available.');
+      return;
+    }
+
     rewardAd = Adsgram.init({
       blockId: '36691'
     });
@@ -708,23 +755,21 @@ window.onload = function () {
       blockId: '36708'
     });
 
-    if (!channelJoined) {
-      const joinAd = Adsgram.init({
-        blockId: '36708'
-      });
+    const joinAd = Adsgram.init({
+      blockId: '36708'
+    });
 
-      joinAd.show()
-        .catch(error => {
-          console.warn('Automatic ad failed:', error);
-        })
-        .finally(() => {
-          if (!channelJoined) {
-            document.getElementById('joinPopup').style.display = 'flex';
-          }
-        });
+    try {
+      await joinAd.show();
+    } catch (error) {
+      console.warn('Automatic launch ad failed:', error);
     }
+  } catch (error) {
+    console.warn('Could not initialize Adsgram:', error);
+  } finally {
+    joinPopup.style.display = 'flex';
   }
-};
+});
 
 function showPlus(x, y, text) {
   const element = document.createElement('div');
@@ -1035,8 +1080,7 @@ document.getElementById('walletBtn').addEventListener(
 
 mascotBtn.addEventListener('keydown', event => {
   if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault();
-    doTap(1, bigCircle);
+    event.preventEvent();
   }
 });
 </script>
