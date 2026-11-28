@@ -125,11 +125,7 @@
   }
 
   .income-bar .label{font-weight:800}
-
-  .income-bar .value{
-    color:#ffd24d;
-    font-weight:900;
-  }
+  .income-bar .value{color:#ffd24d;font-weight:900}
 
   .avatar-wrap{
     display:flex;
@@ -306,6 +302,7 @@
     color:#eaffdf;
     text-align:center;
     font-weight:800;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);
   }
 
   #extraBonusNotification.show{
@@ -413,7 +410,7 @@
         Start Optional Daily Bonus
       </button>
 
-      <div id="dailyProgressBar" style="margin-top:10px;height:10px;background:rgba(255,255,255,.03)">
+      <div id="dailyProgressBar" style="margin-top:10px;height:10px;background:rgba(255,255,255,.03);overflow:hidden;border-radius:8px">
         <div style="height:100%;width:0%;background:var(--accent-green)"></div>
       </div>
     </div>
@@ -499,11 +496,12 @@ let tapMultiplier = Number(localStorage.getItem('tapMultiplier') || '1');
 let boosterWatched = Number(localStorage.getItem('boosterWatched') || '0');
 
 const EXTRA_BONUS_WINDOW_MS = 24 * 60 * 60 * 1000;
-const extraBonusLocalRewards = {
-  5: 100,
-  10: 200,
-  20: 300,
-  1000: 1000
+
+const extraBonusRewards = {
+  5:    { xp: 100,   code: '3436' },
+  10:   { xp: 200,   code: '2345' },
+  20:   { xp: 300,   code: '2387' },
+  1000: { xp: 1000,  code: '2354' }
 };
 
 let extraBonusWindowStart = Number(localStorage.getItem('extraBonusWindowStart') || '0');
@@ -563,44 +561,32 @@ function showExtraBonusNotification(message){
   },30000);
 }
 
-function getRewardCode(tier){
-  // This demo code is only loaded after eligibility is verified.
-  // Replace this local logic with a secure server/API for real rewards.
-  return ({
-    5:'3436',
-    10:'2345',
-    20:'2387',
-    1000:'2354'
-  })[tier] || '';
-}
-
 document.querySelectorAll('.extra-bonus-btn').forEach(button=>{
   button.addEventListener('click',()=>{
     ensureExtraBonusWindow();
 
     const tier = Number(button.dataset.extraTier);
-    const rewardXP = extraBonusLocalRewards[tier];
+    const reward = extraBonusRewards[tier];
 
-    if(!rewardXP ||
+    if(!reward ||
        extraAdCount < tier ||
        extraBonusClaimed.includes(String(tier))){
       refreshExtraBonusUI();
       return;
     }
 
-    xp += rewardXP;
     extraBonusClaimed.push(String(tier));
-
-    localStorage.setItem('xp',String(xp));
     localStorage.setItem(
       'extraBonusClaimed',
       extraBonusClaimed.join(',')
     );
 
+    xp += reward.xp;
+    localStorage.setItem('xp',String(xp));
     updateUI();
 
     showExtraBonusNotification(
-      `Success! You received ${rewardXP} XP. Reward code: ${getRewardCode(tier)}`
+      `Success! You received ${reward.xp} XP. Reward code: ${reward.code}`
     );
   });
 });
@@ -687,7 +673,11 @@ function doTap(amount=1,targetEl=bigCircle){
   pulseOn(targetEl);
 
   const r = targetEl.getBoundingClientRect();
-  showPlus(r.left+r.width/2-10,r.top+r.height/2-20,'+'+earned);
+  showPlus(
+    r.left+r.width/2-10,
+    r.top+r.height/2-20,
+    '+'+earned
+  );
 }
 
 mascotBtn.addEventListener('click',()=>doTap(1,bigCircle));
