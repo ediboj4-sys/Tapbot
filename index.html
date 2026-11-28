@@ -296,7 +296,7 @@
     left:auto;
     bottom:auto;
     transform:none;
-    z-index:1;
+    z-index:10000;
     width:calc(100% - 32px);
     max-width:420px;
     margin:12px auto 0;
@@ -487,6 +487,12 @@
 
 <script>
 const tg = window.Telegram?.WebApp;
+
+const telegramUserId = tg?.initDataUnsafe?.user?.id;
+const adCountKey = telegramUserId
+  ? `adWatchCount:${telegramUserId}`
+  : 'adWatchCount:guest';
+
 try {
   tg?.expand?.();
 } catch (e) {}
@@ -552,7 +558,7 @@ let taskAd;
 let tapMultiplier = readStoredNumber('tapMultiplier', 1);
 let boosterWatched = readStoredNumber('boosterWatched', 0);
 
-let adWatchCount = readStoredNumber('adWatchCount', 0);
+let adWatchCount = readStoredNumber(adCountKey, 0);
 let claimedAdMilestones = {};
 
 try {
@@ -609,47 +615,14 @@ function recordSuccessfulAd() {
     adWatchCount = 1;
   }
 
-  localStorage.setItem('adWatchCount', String(adWatchCount));
+  localStorage.setItem(adCountKey, String(adWatchCount));
 
-  const milestones = {
-    5: {
-      xp: 100,
-      code: '3435',
-      message: "You're successful! You received an extra 100 XP."
-    },
-    10: {
-      xp: 200,
-      code: '7876',
-      message: "You've successfully received 200 XP."
-    },
-    100: {
-      xp: 1000,
-      code: '4545',
-      message: "You've received 1,000 XP for watching 100 ads."
-    },
-    1000: {
-      xp: 2000,
-      code: '1431',
-      message: "You're successful! You received 2,000 XP for watching 1,000 ads."
-    }
-  };
+  const milestoneAwarded = adWatchCount % 5 === 0;
 
-  const milestone = milestones[adWatchCount];
-  let milestoneAwarded = false;
-
-  if (milestone && !claimedAdMilestones[adWatchCount]) {
-    claimedAdMilestones[adWatchCount] = true;
-
-    localStorage.setItem(
-      'claimedAdMilestones',
-      JSON.stringify(claimedAdMilestones)
-    );
-
-    xp += milestone.xp;
-    milestoneAwarded = true;
-
+  if (milestoneAwarded) {
+    xp += 100;
     showAdNotification(
-      milestone.message + ' Reward code: ' + milestone.code
+      "You're successful! You received 100 XP. Reward code: 3436"
     );
   }
 
@@ -995,10 +968,7 @@ document.getElementById('dailyBtn').onclick = () => {
 
     dailyProgress++;
 
-    // Award task-completion milestones (4, 10, 20 completed tasks).
     const taskMilestoneAwarded = recordCompletedTask();
-
-    // Also count this successful Adsgram task toward the shared ad milestones.
     const adMilestoneAwarded = recordSuccessfulAd();
 
     task.remove();
