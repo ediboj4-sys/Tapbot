@@ -38,11 +38,7 @@
     padding:0 14px;
   }
 
-  .top-left{
-    display:flex;
-    align-items:center;
-    gap:12px;
-  }
+  .top-left{display:flex;align-items:center;gap:12px}
 
   .envato{
     color:#8be56b;
@@ -88,15 +84,9 @@
     border:none;
   }
 
-  .booster-status{
-    font-size:12px;
-    color:var(--muted);
-  }
+  .booster-status{font-size:12px;color:var(--muted)}
 
-  .balance-area{
-    text-align:center;
-    margin-top:10px;
-  }
+  .balance-area{text-align:center;margin-top:10px}
 
   .balance-top{
     display:flex;
@@ -115,10 +105,7 @@
     justify-content:center;
   }
 
-  .points-large{
-    font-size:36px;
-    font-weight:800;
-  }
+  .points-large{font-size:36px;font-weight:800}
 
   .points-suffix{
     color:#cbd6de;
@@ -137,9 +124,7 @@
     gap:18px;
   }
 
-  .income-bar .label{
-    font-weight:800;
-  }
+  .income-bar .label{font-weight:800}
 
   .income-bar .value{
     color:#ffd24d;
@@ -175,10 +160,7 @@
     justify-content:center;
   }
 
-  .mascot{
-    width:150px;
-    height:150px;
-  }
+  .mascot{width:150px;height:150px}
 
   .mascot img{
     width:100%;
@@ -226,13 +208,8 @@
     background:var(--accent-green);
   }
 
-  .energy-text{
-    font-weight:800;
-  }
-
-  .energy-count{
-    color:var(--accent-green);
-  }
+  .energy-text{font-weight:800}
+  .energy-count{color:var(--accent-green)}
 
   .icons-panel{
     background:#0b1720;
@@ -306,9 +283,7 @@
     margin-top:10px;
   }
 
-  .extra-bonus-tier span{
-    text-align:left;
-  }
+  .extra-bonus-tier span{text-align:left}
 
   .extra-bonus-btn:disabled{
     opacity:.45;
@@ -523,8 +498,13 @@ let rewardAd, taskAd;
 let tapMultiplier = Number(localStorage.getItem('tapMultiplier') || '1');
 let boosterWatched = Number(localStorage.getItem('boosterWatched') || '0');
 
-const EXTRA_BONUS_REQUIREMENTS = [5,10,20,1000];
 const EXTRA_BONUS_WINDOW_MS = 24 * 60 * 60 * 1000;
+const extraBonusLocalRewards = {
+  5: 100,
+  10: 200,
+  20: 300,
+  1000: 1000
+};
 
 let extraBonusWindowStart = Number(localStorage.getItem('extraBonusWindowStart') || '0');
 let extraAdCount = Number(localStorage.getItem('extraAdCount') || '0');
@@ -533,10 +513,6 @@ let extraBonusNotificationTimer;
 
 const extraAdCountEl = document.getElementById('extraAdCount');
 const extraBonusNotification = document.getElementById('extraBonusNotification');
-
-function extraBonusTodayKey(){
-  return new Date().toISOString().slice(0,10);
-}
 
 function ensureExtraBonusWindow(){
   const now = Date.now();
@@ -587,57 +563,45 @@ function showExtraBonusNotification(message){
   },30000);
 }
 
+function getRewardCode(tier){
+  // This demo code is only loaded after eligibility is verified.
+  // Replace this local logic with a secure server/API for real rewards.
+  return ({
+    5:'3436',
+    10:'2345',
+    20:'2387',
+    1000:'2354'
+  })[tier] || '';
+}
+
 document.querySelectorAll('.extra-bonus-btn').forEach(button=>{
-  button.addEventListener('click',async()=>{
+  button.addEventListener('click',()=>{
     ensureExtraBonusWindow();
 
     const tier = Number(button.dataset.extraTier);
+    const rewardXP = extraBonusLocalRewards[tier];
 
-    if(!EXTRA_BONUS_REQUIREMENTS.includes(tier) ||
+    if(!rewardXP ||
        extraAdCount < tier ||
        extraBonusClaimed.includes(String(tier))){
       refreshExtraBonusUI();
       return;
     }
 
-    button.disabled = true;
+    xp += rewardXP;
+    extraBonusClaimed.push(String(tier));
 
-    try{
-      const response = await fetch('/api/extra-bonus/claim',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        credentials:'same-origin',
-        body:JSON.stringify({tier})
-      });
+    localStorage.setItem('xp',String(xp));
+    localStorage.setItem(
+      'extraBonusClaimed',
+      extraBonusClaimed.join(',')
+    );
 
-      const result = await response.json();
+    updateUI();
 
-      if(!response.ok || !result.success){
-        throw new Error(result.message || 'Bonus claim was not approved.');
-      }
-
-      xp += Number(result.xp);
-      extraBonusClaimed.push(String(tier));
-
-      localStorage.setItem(
-        'extraBonusClaimed',
-        extraBonusClaimed.join(',')
-      );
-
-      updateUI();
-
-      const codeText = result.rewardCode
-        ? ` Reward code: ${result.rewardCode}.`
-        : '';
-
-      showExtraBonusNotification(
-        `Success! You received ${result.xp} XP.${codeText}`
-      );
-    }catch(error){
-      console.error(error);
-      alert(error.message || 'Could not claim the bonus.');
-      refreshExtraBonusUI();
-    }
+    showExtraBonusNotification(
+      `Success! You received ${rewardXP} XP. Reward code: ${getRewardCode(tier)}`
+    );
   });
 });
 
@@ -891,7 +855,7 @@ document.getElementById('walletBtn').addEventListener('click',()=>{
 
 mascotBtn.addEventListener('keydown',(e)=>{
   if(e.key === 'Enter' || e.key === ' '){
-    e.preventEventDefault();
+    e.preventDefault();
     doTap(1,bigCircle);
   }
 });
