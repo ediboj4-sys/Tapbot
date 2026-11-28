@@ -603,10 +603,11 @@ function showAdNotification(message) {
 }
 
 function recordSuccessfulAd() {
-  adWatchCount = Math.max(
-    0,
-    Math.floor(adWatchCount)
-  ) + 1;
+  adWatchCount++;
+
+  if (!Number.isFinite(adWatchCount)) {
+    adWatchCount = 1;
+  }
 
   localStorage.setItem('adWatchCount', String(adWatchCount));
 
@@ -633,37 +634,27 @@ function recordSuccessfulAd() {
     }
   };
 
-  const earnedMessages = [];
+  const milestone = milestones[adWatchCount];
+  let milestoneAwarded = false;
 
-  for (const [countText, milestone] of Object.entries(milestones)) {
-    const count = Number(countText);
+  if (milestone && !claimedAdMilestones[adWatchCount]) {
+    claimedAdMilestones[adWatchCount] = true;
 
-    if (
-      adWatchCount >= count &&
-      !claimedAdMilestones[count]
-    ) {
-      claimedAdMilestones[count] = true;
-      xp += milestone.xp;
-
-      earnedMessages.push(
-        milestone.message +
-        ' Reward code: ' +
-        milestone.code
-      );
-    }
-  }
-
-  if (earnedMessages.length > 0) {
     localStorage.setItem(
       'claimedAdMilestones',
       JSON.stringify(claimedAdMilestones)
     );
 
-    showAdNotification(earnedMessages.join(' '));
+    xp += milestone.xp;
+    milestoneAwarded = true;
+
+    showAdNotification(
+      milestone.message + ' Reward code: ' + milestone.code
+    );
   }
 
   updateUI();
-  return earnedMessages.length > 0;
+  return milestoneAwarded;
 }
 
 function recordCompletedTask() {
@@ -693,6 +684,7 @@ function recordCompletedTask() {
   };
 
   const milestone = taskMilestones[completedTaskCount];
+  let milestoneAwarded = false;
 
   if (milestone && !claimedTaskMilestones[completedTaskCount]) {
     claimedTaskMilestones[completedTaskCount] = true;
@@ -703,17 +695,15 @@ function recordCompletedTask() {
     );
 
     xp += milestone.xp;
+    milestoneAwarded = true;
 
     showAdNotification(
       milestone.message + ' Reward code: ' + milestone.code
     );
-
-    updateUI();
-    return true;
   }
 
   updateUI();
-  return false;
+  return milestoneAwarded;
 }
 
 function updateUI() {
@@ -1055,7 +1045,7 @@ claimDailyBtn.onclick = () => {
 
 document.getElementById('joinBtn').onclick = () => {
   channelJoined = true;
-  localRestore.setItem('channelJoined', 'true');
+  localStorage.setItem('channelJoined', 'true');
 
   xp += 5;
   updateUI();
