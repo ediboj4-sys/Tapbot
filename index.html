@@ -11,12 +11,10 @@
 <style>
   :root{
     --bg:#0b1720;
-    --panel:#0f1b24;
     --card:#0d1922;
     --blue-1:#0b3b74;
     --blue-2:#083154;
     --accent-green:#7bd400;
-    --accent-cyan:#00bcd4;
     --muted:#9aa9bf;
     --text:#eaf6ff;
   }
@@ -374,6 +372,7 @@
   </div>
 
   <div class="balance-area">
+
     <div class="balance-top">
       <div class="coin-icon">💰</div>
       <div style="display:flex;align-items:baseline">
@@ -419,6 +418,7 @@
       <button class="action-btn" id="taskBtn">Task</button>
       <button class="action-btn" id="openRef">Referral</button>
     </div>
+
   </div>
 
   <div style="margin-top:18px">
@@ -447,22 +447,22 @@
       <div style="font-weight:800">🎉 Extra Bonus</div>
 
       <div style="color:var(--muted);margin-top:6px">
-        Completed ad views today:
+        Completed ads in this 24-hour period:
         <span id="extraAdCount">0</span>
       </div>
 
       <div class="extra-bonus-tier">
-        <span>5 ads — 100 XP · Code 3436</span>
+        <span>5 ads — 100 XP</span>
         <button class="action-btn extra-bonus-btn" data-extra-tier="5" disabled>Locked</button>
       </div>
 
       <div class="extra-bonus-tier">
-        <span>10 ads — 200 XP · Code 2345</span>
+        <span>10 ads — 200 XP</span>
         <button class="action-btn extra-bonus-btn" data-extra-tier="10" disabled>Locked</button>
       </div>
 
       <div class="extra-bonus-tier">
-        <span>20 ads — 300 XP · Code 2387</span>
+        <span>20 ads — 300 XP</span>
         <button class="action-btn extra-bonus-btn" data-extra-tier="20" disabled>Locked</button>
       </div>
 
@@ -483,7 +483,6 @@
       </select>
 
       <input id="wallet" placeholder="Wallet Address" style="width:100%;margin-top:8px;padding:8px;background:transparent;border:1px solid rgba(255,255,255,.03);color:var(--muted)">
-
       <input id="amount" type="number" placeholder="Amount" style="width:100%;margin-top:8px;padding:8px;background:transparent;border:1px solid rgba(255,255,255,.03);color:var(--muted)">
 
       <button id="withdrawBtn" class="action-btn" style="margin-top:8px">
@@ -524,14 +523,10 @@ let rewardAd, taskAd;
 let tapMultiplier = Number(localStorage.getItem('tapMultiplier') || '1');
 let boosterWatched = Number(localStorage.getItem('boosterWatched') || '0');
 
-const EXTRA_BONUS_TIERS = [
-  { ads: 5, xp: 100, code: '3436' },
-  { ads: 10, xp: 200, code: '2345' },
-  { ads: 20, xp: 300, code: '2387' },
-  { ads: 1000, xp: 1000, code: '' }
-];
+const EXTRA_BONUS_REQUIREMENTS = [5,10,20,1000];
+const EXTRA_BONUS_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-let extraBonusDate = localStorage.getItem('extraBonusDate') || '';
+let extraBonusWindowStart = Number(localStorage.getItem('extraBonusWindowStart') || '0');
 let extraAdCount = Number(localStorage.getItem('extraAdCount') || '0');
 let extraBonusClaimed = (localStorage.getItem('extraBonusClaimed') || '').split(',').filter(Boolean);
 let extraBonusNotificationTimer;
@@ -543,83 +538,111 @@ function extraBonusTodayKey(){
   return new Date().toISOString().slice(0,10);
 }
 
-function ensureExtraBonusDay(){
-  const today = extraBonusTodayKey();
+function ensureExtraBonusWindow(){
+  const now = Date.now();
 
-  if(extraBonusDate !== today){
-    extraBonusDate = today;
+  if(!extraBonusWindowStart ||
+     now - extraBonusWindowStart >= EXTRA_BONUS_WINDOW_MS){
+    extraBonusWindowStart = now;
     extraAdCount = 0;
     extraBonusClaimed = [];
 
-    localStorage.setItem('extraBonusDate',extraBonusDate);
+    localStorage.setItem('extraBonusWindowStart',String(extraBonusWindowStart));
     localStorage.setItem('extraAdCount','0');
     localStorage.setItem('extraBonusClaimed','');
   }
 }
 
 function refreshExtraBonusUI(){
-  ensureExtraBonusDay();
-  extraAdCountEl.innerText = String(extraAdCount);
+  ensureExtraBonusWindow();
+  extraAdCountEl.textContent = String(extraAdCount);
 
   document.querySelectorAll('.extra-bonus-btn').forEach(button=>{
     const tier = Number(button.dataset.extraTier);
     const claimed = extraBonusClaimed.includes(String(tier));
 
     button.disabled = claimed || extraAdCount < tier;
-
-    button.innerText = claimed
+    button.textContent = claimed
       ? 'Claimed'
-      : (extraAdCount >= tier ? 'Claim XP' : 'Locked');
+      : extraAdCount >= tier
+        ? 'Claim XP'
+        : 'Locked';
   });
 }
 
 function recordExtraBonusAd(){
-  ensureExtraBonusDay();
+  ensureExtraBonusWindow();
   extraAdCount += 1;
   localStorage.setItem('extraAdCount',String(extraAdCount));
   refreshExtraBonusUI();
 }
 
 function showExtraBonusNotification(message){
-  extraBonusNotification.innerText = message;
+  extraBonusNotification.textContent = message;
   extraBonusNotification.classList.add('show');
 
   clearTimeout(extraBonusNotificationTimer);
-
   extraBonusNotificationTimer = setTimeout(()=>{
     extraBonusNotification.classList.remove('show');
   },30000);
 }
 
 document.querySelectorAll('.extra-bonus-btn').forEach(button=>{
-  button.addEventListener('click',()=>{
-    ensureExtraBonusDay();
+  button.addEventListener('click',async()=>{
+    ensureExtraBonusWindow();
 
-    const tier = EXTRA_BONUS_TIERS.find(
-      item => item.ads === Number(button.dataset.extraTier)
-    );
+    const tier = Number(button.dataset.extraTier);
 
-    if(!tier || extraAdCount < tier.ads ||
-       extraBonusClaimed.includes(String(tier.ads))){
+    if(!EXTRA_BONUS_REQUIREMENTS.includes(tier) ||
+       extraAdCount < tier ||
+       extraBonusClaimed.includes(String(tier))){
       refreshExtraBonusUI();
       return;
     }
 
-    extraBonusClaimed.push(String(tier.ads));
-    localStorage.setItem('extraBonusClaimed',extraBonusClaimed.join(','));
+    button.disabled = true;
 
-    xp += tier.xp;
-    updateUI();
+    try{
+      const response = await fetch('/api/extra-bonus/claim',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        credentials:'same-origin',
+        body:JSON.stringify({tier})
+      });
 
-    const codeMessage = tier.code
-      ? ` Reward code: ${tier.code}.`
-      : '';
+      const result = await response.json();
 
-    showExtraBonusNotification(
-      `Success! You received ${tier.xp} XP.${codeMessage}`
-    );
+      if(!response.ok || !result.success){
+        throw new Error(result.message || 'Bonus claim was not approved.');
+      }
+
+      xp += Number(result.xp);
+      extraBonusClaimed.push(String(tier));
+
+      localStorage.setItem(
+        'extraBonusClaimed',
+        extraBonusClaimed.join(',')
+      );
+
+      updateUI();
+
+      const codeText = result.rewardCode
+        ? ` Reward code: ${result.rewardCode}.`
+        : '';
+
+      showExtraBonusNotification(
+        `Success! You received ${result.xp} XP.${codeText}`
+      );
+    }catch(error){
+      console.error(error);
+      alert(error.message || 'Could not claim the bonus.');
+      refreshExtraBonusUI();
+    }
   });
 });
+
+refreshExtraBonusUI();
+setInterval(refreshExtraBonusUI,60000);
 
 function formatThousands(v){
   return (v/1000).toFixed(2).replace(/\.00$/,'');
@@ -687,7 +710,6 @@ function pulseOn(target){
 
 function doTap(amount=1,targetEl=bigCircle){
   const earned = amount * tapMultiplier;
-
   xp += earned;
   taps += 1;
   updateUI();
@@ -869,7 +891,7 @@ document.getElementById('walletBtn').addEventListener('click',()=>{
 
 mascotBtn.addEventListener('keydown',(e)=>{
   if(e.key === 'Enter' || e.key === ' '){
-    e.preventDefault();
+    e.preventEventDefault();
     doTap(1,bigCircle);
   }
 });
