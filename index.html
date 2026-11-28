@@ -292,6 +292,7 @@
 
   .ad-notification{
     position:relative;
+    display:block;
     left:auto;
     bottom:auto;
     transform:none;
@@ -307,6 +308,10 @@
     box-shadow:0 10px 30px rgba(0,0,0,.55);
     text-align:center;
     font-weight:800;
+  }
+
+  .ad-notification[hidden]{
+    display:none;
   }
 
   @media(max-width:420px){
@@ -585,6 +590,13 @@ function showAdNotification(message) {
 
   clearTimeout(adNotificationTimer);
 
+  requestAnimationFrame(() => {
+    notification.scrollIntoView({
+      behavior:'smooth',
+      block:'center'
+    });
+  });
+
   adNotificationTimer = setTimeout(() => {
     notification.hidden = true;
   }, 30000);
@@ -623,6 +635,7 @@ function recordSuccessfulAd() {
   };
 
   const milestone = milestones[adWatchCount];
+  let milestoneAwarded = false;
 
   if (milestone && !claimedAdMilestones[adWatchCount]) {
     claimedAdMilestones[adWatchCount] = true;
@@ -632,8 +645,8 @@ function recordSuccessfulAd() {
       JSON.stringify(claimedAdMilestones)
     );
 
-    xp = readStoredNumber('xp', xp);
     xp += milestone.xp;
+    milestoneAwarded = true;
 
     showAdNotification(
       milestone.message + ' Reward code: ' + milestone.code
@@ -641,6 +654,7 @@ function recordSuccessfulAd() {
   }
 
   updateUI();
+  return milestoneAwarded;
 }
 
 function recordCompletedTask() {
@@ -670,6 +684,7 @@ function recordCompletedTask() {
   };
 
   const milestone = taskMilestones[completedTaskCount];
+  let milestoneAwarded = false;
 
   if (milestone && !claimedTaskMilestones[completedTaskCount]) {
     claimedTaskMilestones[completedTaskCount] = true;
@@ -680,6 +695,7 @@ function recordCompletedTask() {
     );
 
     xp += milestone.xp;
+    milestoneAwarded = true;
 
     showAdNotification(
       milestone.message + ' Reward code: ' + milestone.code
@@ -687,6 +703,7 @@ function recordCompletedTask() {
   }
 
   updateUI();
+  return milestoneAwarded;
 }
 
 function updateUI() {
@@ -854,8 +871,11 @@ document.getElementById('rewardBtn').addEventListener('click', async () => {
 
     if (result?.done) {
       xp += 10;
-      recordSuccessfulAd();
-      alert('Reward +10 XP');
+      const milestoneAwarded = recordSuccessfulAd();
+
+      if (!milestoneAwarded) {
+        showAdNotification('Reward +10 XP');
+      }
     }
   } catch (error) {
     console.warn(error);
@@ -872,8 +892,11 @@ document.getElementById('taskBtn').addEventListener('click', async () => {
 
     if (result?.done) {
       xp += 10;
-      recordSuccessfulAd();
-      alert('Task Completed +10 XP');
+      const milestoneAwarded = recordSuccessfulAd();
+
+      if (!milestoneAwarded) {
+        showAdNotification('Task completed: +10 XP');
+      }
     }
   } catch (error) {
     console.warn(error);
@@ -899,7 +922,8 @@ async function showRandomBoosterAd() {
 
     if (result?.done) {
       boosterWatched++;
-      recordSuccessfulAd();
+
+      const milestoneAwarded = recordSuccessfulAd();
 
       if (boosterWatched >= 40) {
         tapMultiplier = 4;
@@ -911,12 +935,14 @@ async function showRandomBoosterAd() {
 
       updateUI();
 
-      alert(
-        'Booster ad watched (' +
-        boosterWatched +
-        '/40). Tap multiplier: x' +
-        tapMultiplier
-      );
+      if (!milestoneAwarded) {
+        showAdNotification(
+          'Booster ad watched (' +
+          boosterWatched +
+          '/40). Tap multiplier: x' +
+          tapMultiplier
+        );
+      }
     }
   } catch (error) {
     console.warn(error);
@@ -968,17 +994,20 @@ document.getElementById('dailyBtn').onclick = () => {
     }
 
     dailyProgress++;
-    recordCompletedTask();
+    const milestoneAwarded = recordCompletedTask();
     task.remove();
 
     if (dailyProgress === 4) {
       dailyReady = true;
-      alert('All 4 tasks completed! Claim your +1500 XP reward.');
-    } else {
-      alert(
-        'Task ' +
-        dailyProgress +
-        ' of 4 completed.'
+
+      if (!milestoneAwarded) {
+        showAdNotification(
+          'All 4 tasks completed! Claim your +1500 XP daily reward.'
+        );
+      }
+    } else if (!milestoneAwarded) {
+      showAdNotification(
+        'Task ' + dailyProgress + ' of 4 completed.'
       );
     }
 
